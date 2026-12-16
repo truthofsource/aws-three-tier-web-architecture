@@ -1,4 +1,4 @@
-# Three-Tier Orders on AWS
+# Three-Tier Web Application Architecture on AWS
 
 ![Request path from the load balancer through either Nginx server to the shared API and database](architecture.svg)
 
@@ -6,7 +6,7 @@
 
 ## Business problem
 
-A successful deployment can still leave customers viewing an empty orders page. The team needed to verify that a browser could retrieve the expected records after a release, after a rollback and after losing a web server.
+A successful deployment can still leave users looking at an empty application page. The team needed to verify that a browser could retrieve the expected records after a release, after a rollback and after losing a web server.
 
 ## What was built
 
@@ -19,7 +19,7 @@ Terraform provisioned a load balancer and four private EC2 instances. Two Nginx 
 | Terraform and EC2 | Build the network and the four servers that run the application. |
 | Application Load Balancer | Send requests to healthy web servers and track each target independently. |
 | Jenkins, S3 and Systems Manager | Package a release, retain the exact archive and install it on private instances. |
-| Nginx, Flask and PostgreSQL | Serve the web page, handle orders requests and retrieve the underlying records. |
+| Nginx, Flask and PostgreSQL | Serve the web page, handle API requests and retrieve the underlying records. |
 
 ## Prerequisites
 
@@ -28,14 +28,14 @@ Use a sandbox with two Availability Zones, a Jenkins runner, a private artifact 
 ## Build your own
 
 1. **Prepare the network.** Use public subnets for the load balancer and private subnets for the servers. Restrict the lab listener to your test workstation and allow each application tier to reach only its required downstream port.
-2. **Bring up the data and API tiers.** Seed PostgreSQL with synthetic orders and store the database password as a SecureString in Systems Manager Parameter Store and scope access to the required parameter. Check the API response directly from an authorized private host before configuring the web servers.
+2. **Bring up the data and API tiers.** Use synthetic order records for the example. Store the database password as a SecureString in Systems Manager Parameter Store and restrict access to that parameter. Check the API response directly from an authorized private host before configuring the web servers.
 3. **Connect the web tier.** Configure two Nginx targets in different zones to serve the page and forward API requests. Check target health, then open the page and verify the returned records.
-4. **Release a change.** Have Jenkins publish a uniquely labeled archive and checksum in S3. Deploy the API first, update the web targets one at a time and verify the release label as well as the order data.
+4. **Release a change.** Have Jenkins publish a uniquely labeled archive and checksum in S3. Deploy the API first, update the web targets one at a time and verify the release label and returned records.
 5. **Exercise rollback and web failure.** Reinstall the earlier archive by its label and confirm both web targets serve the earlier version. In an isolated test, stop one web service, wait for the load balancer to mark it unhealthy, test the full request path and restore the service.
 
 ## Proof it worked
 
-In the bundle-backed Jenkins job, build 3 deployed v2 and build 4 restored the retained v1 artifact. Both web instances returned to v1 and the API still returned the same six orders. After the load balancer detected one failed web target, all five test requests returned the six orders through the other server. Both targets became healthy after service recovery. A separate, manually triggered GitHub-backed job later deployed its own release from a read-only checkout. Its downloaded archive matched the published SHA-256.
+In the bundle-backed Jenkins job, build 3 deployed v2 and build 4 restored the retained v1 artifact. Both web instances returned to v1 and the API still returned the same six records. After the load balancer detected one failed web target, all five test requests returned all six records through the other server. Both targets became healthy after service recovery. A separate, manually triggered GitHub-backed job later deployed its own release from a read-only checkout. Its downloaded archive matched the published SHA-256.
 
 ## Troubleshooting
 
